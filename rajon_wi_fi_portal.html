@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAJON Wi-Fi Portal - bKash Payment & Notification Portal</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Hind Siliguri -->
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      background-color: #090d16;
+      color: #f8fafc;
+    }
+    .bkash-gradient {
+      background: linear-gradient(135deg, #e2136e 0%, #b80d57 100%);
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.85; }
+      70% { transform: scale(1.25); opacity: 0; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .animate-pulse-ring::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      background: #10b981;
+      animation: pulse-ring 1.8s infinite;
+      z-index: -1;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-14 selection:bg-pink-600 selection:text-white">
+
+  <!-- Top Floating Notification Banner (Admin Alert) -->
+  <div id="inAppAlert" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md hidden transition-all duration-300">
+    <div class="bg-slate-900 border-2 border-pink-500 shadow-2xl shadow-pink-950/70 rounded-2xl p-4 flex items-start gap-3">
+      <div class="w-10 h-10 rounded-full bg-pink-600/20 text-pink-400 flex items-center justify-center shrink-0 text-xl">
+        🔔
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between">
+          <h4 class="font-bold text-pink-400 text-sm">নতুন পেমেন্ট রিকোয়েস্ট!</h4>
+          <button onclick="hideInAppAlert()" class="text-slate-400 hover:text-white text-xs px-2 py-0.5 rounded bg-slate-800">বন্ধ</button>
+        </div>
+        <p id="inAppAlertBody" class="text-sm text-slate-200 mt-0.5 truncate"></p>
+        <button onclick="switchTab('admin'); hideInAppAlert();" class="mt-2 text-xs font-semibold bg-pink-600 hover:bg-pink-500 text-white px-3 py-1.5 rounded-lg">
+          অ্যাডমিন প্যানেলে দেখুন →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Message Box -->
+  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden max-w-[92%]">
+    <div id="toastContent" class="bg-slate-800 border border-slate-600 text-white px-5 py-3 rounded-2xl shadow-2xl text-sm font-medium flex items-center gap-2">
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="max-w-md mx-auto px-4 pt-5">
+    
+    <!-- Top Hero / Header Card with Clickable Wi-Fi Button -->
+    <header class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 mb-4 shadow-xl">
+      <div class="flex items-center justify-between gap-2">
+        <div id="secretAdminTrigger" onclick="handleHeaderTap()" class="flex items-center gap-3 cursor-pointer select-none flex-1 min-w-0">
+          <div class="w-12 h-12 rounded-2xl bkash-gradient flex items-center justify-center text-white font-bold text-2xl shadow-lg shrink-0 active:scale-95 transition">
+            📶
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2 truncate">
+              RAJON Wi-Fi Portal
+              <span class="relative inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse-ring shrink-0" title="Portal Active"></span>
+            </h1>
+            <p class="text-xs text-slate-400 truncate">দ্রুতগতির ওয়াই-ফাই ও bKash পেমেন্ট পোর্টাল</p>
+          </div>
+        </div>
+
+        <!-- Clickable Wi-Fi Badge/Button to open/focus Payment Portal -->
+        <button onclick="focusWifiPortal()" class="bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-95 transition border border-emerald-500/40 text-emerald-300 font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 shrink-0 shadow">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Wi-Fi</span>
+        </button>
+      </div>
+
+      <!-- Admin Notification Bar (Hidden from normal customers) -->
+      <div id="adminNotifBar" class="hidden mt-3 pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+        <div class="text-xs text-slate-300">
+          <span id="notifStatusText">ফোনে নোটিফিকেশন চালু করুন</span>
+        </div>
+        <button id="enableNotifBtn" onclick="requestPhoneNotification()" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow">
+          <span>🔔</span> নোটিফিকেশন চালু করুন
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs (Customers see ONLY 2 tabs; Admin tab stays hidden) -->
+    <nav id="mainNavGrid" class="grid grid-cols-2 gap-2 bg-slate-900 p-1.5 rounded-2xl border border-slate-800 mb-5">
+      <button id="tab-buy" onclick="switchTab('buy')" class="tab-btn py-2.5 px-2 rounded-xl text-sm font-semibold transition bg-pink-600 text-white shadow">
+        Wi-Fi নিন
+      </button>
+      <button id="tab-check" onclick="switchTab('check')" class="tab-btn py-2.5 px-2 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800">
+        পাসওয়ার্ড দেখুন
+      </button>
+      <button id="tab-admin" onclick="switchTab('admin')" class="hidden tab-btn py-2.5 px-2 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800 relative">
+        অ্যাডমিন প্যানেল
+        <span id="pendingBadge" class="hidden ml-1 bg-amber-400 text-slate-950 text-[11px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: BUY WI-FI ("Wi-Fi নিন") -->
+    <section id="view-buy" class="space-y-4">
+      <!-- bKash Personal Payment Card -->
+      <div class="bkash-gradient rounded-2xl p-4 text-white shadow-lg shadow-pink-950/40">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="inline-block bg-white/20 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full mb-1">
+              bKash Personal • Send Money
+            </span>
+            <div class="text-2xl font-extrabold tracking-wider" id="bkashNumberDisplay">01568546063</div>
+            <p class="text-xs text-pink-100 mt-0.5">উপরের নম্বরে টাকা পাঠিয়ে নিচের ফর্ম পূরণ করুন</p>
+          </div>
+          <button onclick="copyText('01568546063', 'bKash নম্বর 01568546063 কপি হয়েছে!')" class="bg-white text-pink-700 hover:bg-pink-50 active:scale-95 transition font-bold text-xs px-3.5 py-2.5 rounded-xl shadow shrink-0">
+            📋 কপি করুন
+          </button>
+        </div>
+      </div>
+
+      <!-- Payment Submission Form -->
+      <div id="paymentFormCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4 transition-all">
+        
+        <!-- Package Selector -->
+        <div>
+          <label class="block text-sm font-semibold text-slate-200 mb-2">
+            ১. Wi-Fi প্যাকেজ নির্বাচন করুন
+          </label>
+          <div class="grid grid-cols-3 gap-2.5">
+            <!-- Package 1 -->
+            <div onclick="selectPackage(this, '২০ টাকার ৭ দিন')" class="pkg-card cursor-pointer rounded-xl border-2 border-slate-800 bg-slate-950 p-3 text-center transition hover:border-slate-600">
+              <div class="text-xs text-slate-400">৭ দিন</div>
+              <div class="text-lg font-extrabold text-white mt-0.5">২০ ৳</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">২০ টাকার ৭ দিন</div>
+            </div>
+
+            <!-- Package 2 (Default Selected) -->
+            <div onclick="selectPackage(this, '৫০ টাকার ১ মাস')" class="pkg-card active cursor-pointer rounded-xl border-2 border-pink-500 bg-pink-950/30 p-3 text-center transition">
+              <span class="inline-block bg-pink-600 text-white text-[10px] px-2 py-0.2 rounded-full mb-0.5">জনপ্রিয়</span>
+              <div class="text-xs text-pink-200">১ মাস</div>
+              <div class="text-lg font-extrabold text-white">৫০ ৳</div>
+              <div class="text-[11px] text-pink-300 mt-0.5">৫০ টাকার ১ মাস</div>
+            </div>
+
+            <!-- Package 3 -->
+            <div onclick="selectPackage(this, '১০০ টাকার ২ মাস')" class="pkg-card cursor-pointer rounded-xl border-2 border-slate-800 bg-slate-950 p-3 text-center transition hover:border-slate-600">
+              <div class="text-xs text-slate-400">২ মাস</div>
+              <div class="text-lg font-extrabold text-white mt-0.5">১০০ ৳</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">১০০ টাকার ২ মাস</div>
+            </div>
+          </div>
+          <p class="text-xs text-emerald-400 mt-2">
+            নির্বাচিত প্যাকেজ: <strong id="selectedPkgLabel">৫০ টাকার ১ মাস</strong>
+          </p>
+        </div>
+
+        <!-- Customer Name (Separate Input) -->
+        <div>
+          <label for="customerName" class="block text-sm font-semibold text-slate-200 mb-1.5">
+            ২. কাস্টমারের নাম
+          </label>
+          <input
+            type="text"
+            id="customerName"
+            placeholder="আপনার নাম লিখুন"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-pink-500 focus:outline-none rounded-xl px-3.5 py-3 text-sm text-white placeholder-slate-500"
+          />
+        </div>
+
+        <!-- Customer Mobile Number (Separate Input) -->
+        <div>
+          <label for="customerPhone" class="block text-sm font-semibold text-slate-200 mb-1.5">
+            ৩. কাস্টমারের মোবাইল নম্বর
+          </label>
+          <input
+            type="tel"
+            id="customerPhone"
+            placeholder="01XXXXXXXXX"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-pink-500 focus:outline-none rounded-xl px-3.5 py-3 text-sm text-white placeholder-slate-500"
+          />
+        </div>
+
+        <!-- bKash Transaction ID -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="trxInput" class="block text-sm font-semibold text-slate-200">
+              ৪. bKash TrxID
+            </label>
+            <button type="button" onclick="generateDemoTrx()" class="text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 transition text-amber-300 px-2.5 py-1 rounded-lg font-medium">
+              ⚡ Demo TrxID বসান
+            </button>
+          </div>
+          <input
+            type="text"
+            id="trxInput"
+            placeholder="8A9B2C3D4E"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-pink-500 focus:outline-none rounded-xl px-3.5 py-3 text-sm text-white uppercase tracking-wider placeholder-slate-500"
+          />
+        </div>
+
+        <!-- Submit Button -->
+        <button
+          id="submitOrderBtn"
+          onclick="submitPaymentOrder()"
+          class="w-full bkash-gradient hover:opacity-95 active:scale-[0.99] transition text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-pink-950/50 text-base flex items-center justify-center gap-2"
+        >
+          <span>পেমেন্ট সাবমিট করুন</span>
+          <span>→</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHECK PASSWORD ("পাসওয়ার্ড দেখুন") -->
+    <section id="view-check" class="hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+        <h2 class="text-lg font-bold text-white mb-1">Wi-Fi পাসওয়ার্ড ও স্ট্যাটাস দেখুন</h2>
+        <p class="text-xs text-slate-400 mb-4">আপনার bKash TrxID অথবা মোবাইল নম্বর দিয়ে স্ট্যাটাস ও পাসওয়ার্ড চেক করুন</p>
+
+        <div class="flex gap-2">
+          <input
+            type="text"
+            id="searchTrxInput"
+            placeholder="TrxID বা মোবাইল নম্বর লিখুন"
+            class="flex-1 bg-slate-950 border border-slate-700 focus:border-blue-500 focus:outline-none rounded-xl px-3.5 py-3 text-sm text-white"
+          />
+          <button onclick="renderCustomerStatus()" class="bg-blue-600 hover:bg-blue-500 active:scale-95 transition text-white font-semibold px-4 py-3 rounded-xl text-sm shrink-0">
+            চেক করুন
+          </button>
+        </div>
+
+        <!-- Result Card -->
+        <div id="statusResultContainer" class="mt-5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HIDDEN ADMIN PANEL ("অ্যাডমিন প্যানেল") -->
+    <section id="view-admin" class="hidden space-y-4">
+      
+      <!-- Admin Login Box -->
+      <div id="adminLoginCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg text-center">
+        <div class="w-14 h-14 rounded-2xl bg-slate-800 text-amber-400 flex items-center justify-center text-2xl mx-auto mb-3">
+          🔐
+        </div>
+        <h2 class="text-lg font-bold text-white">RAJON অ্যাডমিন লগইন</h2>
+        <p class="text-xs text-slate-400 mt-1 mb-4">শুধুমাত্র অ্যাডমিনের জন্য সংরক্ষিত এলাকা</p>
+        
+        <input
+          type="password"
+          id="adminPinInput"
+          placeholder="অ্যাডমিন পাসওয়ার্ড লিখুন"
+          class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none rounded-xl px-4 py-3 text-center text-base tracking-wider text-white mb-3"
+        />
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="hideAdminAccess()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-3 rounded-xl transition text-sm">
+            ফিরে যান
+          </button>
+          <button onclick="unlockAdminPanel()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 rounded-xl transition text-sm">
+            লগইন করুন
+          </button>
+        </div>
+      </div>
+
+      <!-- Admin Dashboard Content -->
+      <div id="adminDashboardCard" class="hidden space-y-4">
+        <!-- Admin Controls -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">অ্যাডমিন কন্ট্রোল প্যানেল</h2>
+              <p class="text-xs text-slate-400">পেমেন্ট যাচাই করে Wi-Fi পাসওয়ার্ড চালু করুন</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="triggerTestNotification()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 py-2 rounded-xl transition">
+                🔔 Test Sound
+              </button>
+              <button onclick="hideAdminAccess()" class="bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-xs font-semibold px-3 py-2 rounded-xl transition">
+                🔒 লুকান / লগআউট
+              </button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-400">গোপন অ্যাডমিন URL:</span>
+            <button onclick="copySecretAdminUrl()" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold px-3 py-1.5 rounded-xl transition">
+              🔗 গোপন অ্যাডমিন লিংক কপি করুন
+            </button>
+          </div>
+        </div>
+
+        <!-- Editable Default Wi-Fi Passwords -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">
+              সাধারণ Wi-Fi (2.4G) পাসওয়ার্ড:
+            </label>
+            <input
+              type="text"
+              id="defaultWifiPass"
+              value="@Rajon2026"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-emerald-400 font-semibold"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">
+              5G Wi-Fi পাসওয়ার্ড:
+            </label>
+            <input
+              type="text"
+              id="defaultWifiPass5g"
+              value="@Rajon2011"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-cyan-400 font-semibold"
+            />
+          </div>
+        </div>
+
+        <!-- Submitted Payment Requests List -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-200">পেমেন্ট রিকোয়েস্ট তালিকা</h3>
+            <span id="totalOrdersCount" class="text-xs text-slate-400">মোট: 0</span>
+          </div>
+          <div id="adminOrdersList" class="space-y-3">
+            <p class="text-center text-sm text-slate-500 py-6">কোনো পেমেন্ট রিকোয়েস্ট নেই।</p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <!-- Application Script (localStorage Cross-Tab Sync + Telegram + Notifications) -->
+  <script>
+    const STORAGE_KEY = 'rajon_wifi_portal_orders_v1';
+    const ADMIN_PASSWORD = 'RAJONJOYBANGLA2026';
+
+    // Telegram Bot Configuration
+    const TELEGRAM_BOT_TOKEN = '9141379782:AAE392eyxndY43SHPuaw6zwVeUdtUm44SQk';
+    const TELEGRAM_CHAT_ID = '7213831086';
+
+    let selectedPackage = '৫০ টাকার ১ মাস';
+    let isAdminModeRevealed = false;
+    let isAdminUnlocked = false;
+    let headerTapCount = 0;
+    let headerTapTimer = null;
+
+    // Send Order Notification to Owner's Telegram
+    function sendOrderToTelegram(order) {
+      const text =
+        `🔔 নতুন Wi-Fi পেমেন্ট রিকোয়েস্ট!\n\n` +
+        `👤 নাম: ${order.name}\n` +
+        `📱 মোবাইল: ${order.phone}\n` +
+        `📦 প্যাকেজ: ${order.pkg}\n` +
+        `💳 bKash TrxID: ${order.trx}\n` +
+        `🕒 সময়: ${order.timeStr || ''}`;
+
+      fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: TELEGRAM_CHAT_ID,
+          text: text
+        })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (!data.ok) {
+          console.warn('Telegram send failed:', data);
+        }
+      })
+      .catch(err => console.warn('Telegram network error:', err));
+    }
+
+    // Load Orders from localStorage
+    function getOrders() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    // Save Orders to localStorage
+    function saveOrders(orders) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+      refreshPortalUI();
+    }
+
+    // Cross-Tab Real-Time Sync Listener
+    window.addEventListener('storage', (event) => {
+      if (event.key === STORAGE_KEY) {
+        const updatedOrders = getOrders();
+        const latestOrder = updatedOrders[0];
+        if (latestOrder && latestOrder.status === 'Pending' && (isAdminModeRevealed || isAdminUnlocked)) {
+          triggerAdminAlert(latestOrder);
+        }
+        refreshPortalUI();
+      }
+    });
+
+    // Clickable Wi-Fi Button Handler (Opens/Focuses Payment Portal)
+    function focusWifiPortal() {
+      switchTab('buy');
+      const formCard = document.getElementById('paymentFormCard');
+      formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      formCard.classList.add('ring-2', 'ring-pink-500');
+      setTimeout(() => {
+        formCard.classList.remove('ring-2', 'ring-pink-500');
+      }, 1100);
+      showToast('📶 RAJON Wi-Fi পেমেন্ট পোর্টাল প্রস্তুত!');
+    }
+
+    // Check URL Parameter (?admin=1) or Hash (#admin)
+    function hasAdminUrlFlag() {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('admin') === '1' || window.location.hash.toLowerCase() === '#admin';
+    }
+
+    // Reveal Secret Admin Entry
+    function revealAdminMode(openImmediately = true) {
+      isAdminModeRevealed = true;
+      const navGrid = document.getElementById('mainNavGrid');
+      navGrid.classList.remove('grid-cols-2');
+      navGrid.classList.add('grid-cols-3');
+      document.getElementById('tab-admin').classList.remove('hidden');
+      document.getElementById('adminNotifBar').classList.remove('hidden');
+      if (openImmediately) {
+        switchTab('admin');
+      }
+    }
+
+    // Hide & Lock Admin Mode Completely
+    function hideAdminAccess() {
+      isAdminUnlocked = false;
+      isAdminModeRevealed = false;
+      document.getElementById('adminPinInput').value = '';
+      document.getElementById('adminDashboardCard').classList.add('hidden');
+      document.getElementById('adminLoginCard').classList.remove('hidden');
+      document.getElementById('tab-admin').classList.add('hidden');
+      document.getElementById('adminNotifBar').classList.add('hidden');
+      document.getElementById('inAppAlert').classList.add('hidden');
+
+      const navGrid = document.getElementById('mainNavGrid');
+      navGrid.classList.remove('grid-cols-3');
+      navGrid.classList.add('grid-cols-2');
+
+      if (hasAdminUrlFlag()) {
+        const cleanUrl = window.location.origin + window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+
+      switchTab('buy');
+      showToast('🔒 অ্যাডমিন প্যানেল লুকানো হয়েছে');
+    }
+
+    // 5-Tap Secret Header Trigger
+    function handleHeaderTap() {
+      if (isAdminModeRevealed) return;
+      headerTapCount++;
+      clearTimeout(headerTapTimer);
+      headerTapTimer = setTimeout(() => {
+        headerTapCount = 0;
+      }, 2000);
+
+      if (headerTapCount >= 5) {
+        headerTapCount = 0;
+        revealAdminMode(true);
+        showToast('🔐 গোপন অ্যাডমিন লগইন খোলা হয়েছে');
+      }
+    }
+
+    // Copy Secret Admin Link (?admin=1)
+    function copySecretAdminUrl() {
+      const baseUrl = window.location.origin + window.location.pathname;
+      const secretUrl = baseUrl + '?admin=1';
+      copyText(secretUrl, 'গোপন অ্যাডমিন লিংক কপি হয়েছে!');
+    }
+
+    // Web Audio API Chime Sound
+    function playAlertSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        [587.33, 880].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.3, now + idx * 0.16 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.16);
+          osc.stop(now + idx * 0.16 + 0.46);
+        });
+      } catch (e) {
+        console.warn('Audio chime skipped:', e);
+      }
+    }
+
+    // Browser + In-App Notification for Admin
+    function triggerAdminAlert(order) {
+      playAlertSound();
+      const title = 'নতুন Wi-Fi পেমেন্ট রিকোয়েস্ট! 💰';
+      const bodyText = `${order.name} (${order.phone}) • ${order.pkg} • TrxID: ${order.trx}`;
+
+      // In-App Banner (visible if admin mode is active)
+      if (isAdminModeRevealed || isAdminUnlocked) {
+        const alertBox = document.getElementById('inAppAlert');
+        document.getElementById('inAppAlertBody').textContent = bodyText;
+        alertBox.classList.remove('hidden');
+      }
+
+      // System Browser Notification
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          const sysNotif = new Notification(title, {
+            body: bodyText + '\nAccept করতে এখানে ট্যাপ করুন।',
+            tag: 'rajon-wifi-' + order.trx,
+            renotify: true
+          });
+          sysNotif.onclick = () => {
+            window.focus();
+            revealAdminMode(true);
+            sysNotif.close();
+          };
+        } catch (e) {
+          console.warn('Browser notification error:', e);
+        }
+      }
+    }
+
+    // Request Notification Permission
+    async function requestPhoneNotification() {
+      playAlertSound();
+      if (!('Notification' in window)) {
+        showToast('এই ব্রাউজারে সিস্টেম নোটিফিকেশন সাপোর্ট নেই, তবে ইন-অ্যাপ সাউন্ড অ্যালার্ট চালু আছে।');
+        return;
+      }
+
+      const perm = await Notification.requestPermission();
+      updateNotifBtnUI();
+      if (perm === 'granted') {
+        showToast('✅ ফোনে নোটিফিকেশন চালু হয়েছে!');
+        new Notification('RAJON Wi-Fi Notification চালু!', {
+          body: 'নতুন পেমেন্ট এলেই আপনার ফোনে নোটিফিকেশন আসবে।'
+        });
+      } else {
+        showToast('⚠️ ব্রাউজার সেটিংস থেকে Notification Allow করে দিন।');
+      }
+    }
+
+    function updateNotifBtnUI() {
+      const btn = document.getElementById('enableNotifBtn');
+      const statusTxt = document.getElementById('notifStatusText');
+      if (!('Notification' in window)) return;
+
+      if (Notification.permission === 'granted') {
+        btn.innerHTML = '✅ নোটিফিকেশন চালু আছে';
+        btn.className = 'bg-slate-800 text-emerald-400 border border-emerald-600/40 text-xs font-semibold px-3 py-1.5 rounded-xl';
+        statusTxt.textContent = 'রিয়েল-টাইম অ্যালার্ট সক্রিয়';
+      } else if (Notification.permission === 'denied') {
+        btn.innerHTML = '🔕 ব্লক করা আছে';
+        statusTxt.textContent = 'ব্রাউজার সেটিংস থেকে অনুমতি দিন';
+      }
+    }
+
+    function triggerTestNotification() {
+      const demoOrder = {
+        name: 'RAJON',
+        phone: '01568546063',
+        pkg: '৫০ টাকার ১ মাস',
+        trx: 'DEMO' + Math.floor(1000 + Math.random() * 9000),
+        timeStr: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+      };
+      triggerAdminAlert(demoOrder);
+      sendOrderToTelegram(demoOrder);
+      showToast('🔔 টেস্ট সাউন্ড ও Telegram নোটিফিকেশন পাঠানো হয়েছে!');
+    }
+
+    // Switch Tabs
+    function switchTab(tabName) {
+      ['buy', 'check', 'admin'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tabName);
+        const btn = document.getElementById('tab-' + t);
+        if (t === tabName) {
+          btn.className = 'tab-btn py-2.5 px-2 rounded-xl text-sm font-semibold transition bg-pink-600 text-white shadow';
+        } else {
+          btn.className = 'tab-btn py-2.5 px-2 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800';
+        }
+      });
+
+      if (tabName === 'check') renderCustomerStatus();
+      if (tabName === 'admin' && isAdminUnlocked) renderAdminOrders();
+    }
+
+    // Select Package
+    function selectPackage(cardEl, pkgName) {
+      selectedPackage = pkgName;
+      document.getElementById('selectedPkgLabel').textContent = pkgName;
+
+      document.querySelectorAll('.pkg-card').forEach(card => {
+        card.className = 'pkg-card cursor-pointer rounded-xl border-2 border-slate-800 bg-slate-950 p-3 text-center transition hover:border-slate-600';
+      });
+      cardEl.className = 'pkg-card active cursor-pointer rounded-xl border-2 border-pink-500 bg-pink-950/30 p-3 text-center transition';
+    }
+
+    // Generate Demo TrxID
+    function generateDemoTrx() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let trx = '8A9';
+      for (let i = 0; i < 7; i++) {
+        trx += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      document.getElementById('trxInput').value = trx;
+      showToast('⚡ Demo TrxID বসানো হয়েছে: ' + trx);
+    }
+
+    // Submit Payment Request
+    function submitPaymentOrder() {
+      const nameVal = document.getElementById('customerName').value.trim();
+      const phoneVal = document.getElementById('customerPhone').value.trim();
+      const trxVal = document.getElementById('trxInput').value.trim().toUpperCase();
+
+      if (!nameVal) {
+        showToast('⚠️ কাস্টমারের নাম লিখুন!');
+        return;
+      }
+      if (!phoneVal || phoneVal.length < 6) {
+        showToast('⚠️ সঠিক মোবাইল নম্বর লিখুন!');
+        return;
+      }
+      if (!trxVal || trxVal.length < 4) {
+        showToast('⚠️ সঠিক bKash TrxID লিখুন!');
+        return;
+      }
+
+      const orders = getOrders();
+      if (orders.some(o => o.trx === trxVal)) {
+        showToast('⚠️ এই TrxID ইতিমধ্যে জমা দেওয়া হয়েছে!');
+        return;
+      }
+
+      const newOrder = {
+        id: trxVal,
+        name: nameVal,
+        phone: phoneVal,
+        pkg: selectedPackage,
+        trx: trxVal,
+        status: 'Pending',
+        wifiPassword: '',
+        wifiPassword5g: '',
+        createdAt: Date.now(),
+        timeStr: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+      };
+
+      orders.unshift(newOrder);
+      saveOrders(orders);
+      sendOrderToTelegram(newOrder);
+      triggerAdminAlert(newOrder);
+
+      document.getElementById('trxInput').value = '';
+      document.getElementById('searchTrxInput').value = trxVal;
+      showToast('✅ পেমেন্ট সাবমিট হয়েছে! স্ট্যাটাস চেক করুন।');
+      switchTab('check');
+    }
+
+    // Render Customer Status & Unlocked Passwords
+    function renderCustomerStatus() {
+      const queryRaw = document.getElementById('searchTrxInput').value.trim();
+      const queryUpper = queryRaw.toUpperCase();
+      const container = document.getElementById('statusResultContainer');
+      const orders = getOrders();
+
+      const order = queryRaw
+        ? orders.find(o => o.trx === queryUpper || (o.phone && o.phone.includes(queryRaw)))
+        : orders[0];
+
+      if (!order) {
+        container.innerHTML = `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-center text-sm text-slate-400">
+            কোনো পেমেন্ট তথ্য পাওয়া যায়নি। আপনার bKash TrxID বা মোবাইল নম্বর দিয়ে খুঁজুন।
+          </div>`;
+        return;
+      }
+
+      const isApproved = order.status === 'Approved' || order.status === 'Accepted';
+      const isRejected = order.status === 'Rejected';
+
+      container.innerHTML = `
+        <div class="bg-slate-950 border ${isApproved ? 'border-emerald-500/60' : 'border-slate-800'} rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+            <div>
+              <span class="text-xs text-slate-400">Transaction ID</span>
+              <div class="font-mono font-bold text-white text-base">${order.trx}</div>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-bold ${
+              isApproved ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' :
+              isRejected ? 'bg-red-500/20 text-red-400 border border-red-500/40' :
+              'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+            }">
+              ${isApproved ? '✅ Approved' : isRejected ? '❌ Rejected' : '⏳ Pending'}
+            </span>
+          </div>
+
+          <div class="text-sm space-y-1.5 text-slate-300">
+            <div class="flex justify-between">
+              <span class="text-slate-400">কাস্টমারের নাম:</span>
+              <strong class="text-white">${order.name}</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">মোবাইল নম্বর:</span>
+              <strong class="text-slate-200 font-mono">${order.phone}</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">প্যাকেজ:</span>
+              <strong class="text-pink-400">${order.pkg}</strong>
+            </div>
+          </div>
+
+          ${isApproved ? `
+            <div class="bg-emerald-950/60 border border-emerald-500/50 rounded-xl p-3.5 mt-2 space-y-3">
+              <div class="text-xs text-emerald-300 font-semibold">🎉 আপনার Wi-Fi পাসওয়ার্ড আনলক হয়েছে:</div>
+              
+              <!-- Standard 2.4G Wi-Fi Password -->
+              <div class="bg-slate-950/90 border border-emerald-500/30 rounded-xl p-3">
+                <div class="text-[11px] text-emerald-400 mb-1">সাধারণ Wi-Fi (2.4G) পাসওয়ার্ড:</div>
+                <div class="flex items-center justify-between gap-2">
+                  <code class="text-base font-extrabold text-white tracking-wider">${order.wifiPassword || '@Rajon2026'}</code>
+                  <button onclick="copyText('${order.wifiPassword || '@Rajon2026'}', 'সাধারণ Wi-Fi (2.4G) পাসওয়ার্ড কপি হয়েছে!')" class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 transition text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg shrink-0">
+                    📋 কপি
+                  </button>
+                </div>
+              </div>
+
+              <!-- 5G Wi-Fi Password -->
+              <div class="bg-slate-950/90 border border-cyan-500/30 rounded-xl p-3">
+                <div class="text-[11px] text-cyan-400 mb-1">5G Wi-Fi পাসওয়ার্ড:</div>
+                <div class="flex items-center justify-between gap-2">
+                  <code class="text-base font-extrabold text-white tracking-wider">${order.wifiPassword5g || '@Rajon2011'}</code>
+                  <button onclick="copyText('${order.wifiPassword5g || '@Rajon2011'}', '5G Wi-Fi পাসওয়ার্ড কপি হয়েছে!')" class="bg-cyan-500 hover:bg-cyan-400 active:scale-95 transition text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg shrink-0">
+                    📋 কপি
+                  </button>
+                </div>
+              </div>
+            </div>
+          ` : isRejected ? `
+            <div class="bg-red-950/40 border border-red-500/40 rounded-xl p-3 text-xs text-red-300">
+              দুঃখিত, অ্যাডমিন এই পেমেন্ট রিকোয়েস্টটি বাতিল করেছেন। সঠিক TrxID দিয়ে আবার সাবমিট করুন।
+            </div>
+          ` : `
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 flex items-center gap-2">
+              <span class="animate-spin">⏳</span>
+              <span>অ্যাডমিন আপনার পেমেন্ট যাচাই করে Accept করলেই এখানে Wi-Fi পাসওয়ার্ড চলে আসবে।</span>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // Unlock Admin Panel
+    function unlockAdminPanel() {
+      const entered = document.getElementById('adminPinInput').value.trim();
+      if (entered === ADMIN_PASSWORD) {
+        isAdminUnlocked = true;
+        document.getElementById('adminLoginCard').classList.add('hidden');
+        document.getElementById('adminDashboardCard').classList.remove('hidden');
+        renderAdminOrders();
+        showToast('🔓 অ্যাডমিন প্যানেল আনলক হয়েছে');
+      } else {
+        showToast('❌ ভুল পাসওয়ার্ড! সঠিক অ্যাডমিন পাসওয়ার্ড দিন।');
+      }
+    }
+
+    // Render Admin Orders List
+    function renderAdminOrders() {
+      const listEl = document.getElementById('adminOrdersList');
+      const orders = getOrders();
+      document.getElementById('totalOrdersCount').textContent = `মোট: ${orders.length}`;
+
+      if (orders.length === 0) {
+        listEl.innerHTML = `<p class="text-center text-sm text-slate-500 py-6">এখনো কোনো পেমেন্ট রিকোয়েস্ট আসেনি।</p>`;
+        return;
+      }
+
+      const defaultPass = document.getElementById('defaultWifiPass').value.trim() || '@Rajon2026';
+      const defaultPass5g = document.getElementById('defaultWifiPass5g').value.trim() || '@Rajon2011';
+
+      listEl.innerHTML = orders.map(order => {
+        const isPending = order.status === 'Pending';
+        const isApproved = order.status === 'Approved' || order.status === 'Accepted';
+
+        return `
+          <div class="bg-slate-950 border ${isPending ? 'border-amber-500/50' : 'border-slate-800'} rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-bold text-white text-sm">👤 ${order.name}</div>
+                <div class="text-xs text-pink-400 font-semibold mt-0.5">📦 ${order.pkg}</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                isApproved ? 'bg-emerald-500/20 text-emerald-400' :
+                isPending ? 'bg-amber-400 text-slate-950' :
+                'bg-red-500/20 text-red-400'
+              }">
+                ${isApproved ? 'Approved' : order.status}
+              </span>
+            </div>
+
+            <!-- Mobile Number with Copy & Call -->
+            <div class="flex items-center justify-between text-xs bg-slate-900 px-3 py-2 rounded-lg border border-slate-800/80">
+              <span class="text-slate-300">📱 নম্বর: <strong class="font-mono text-white">${order.phone}</strong></span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="copyText('${order.phone}', 'মোবাইল নম্বর কপি হয়েছে!')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded text-[11px] font-medium">
+                  কপি
+                </button>
+                <a href="tel:${order.phone}" class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 px-2 py-1 rounded text-[11px] font-medium">
+                  কল
+                </a>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs bg-slate-900 px-3 py-2 rounded-lg">
+              <span>TrxID: <strong class="font-mono text-amber-300">${order.trx}</strong></span>
+              <span class="text-slate-400">${order.timeStr || ''}</span>
+            </div>
+
+            ${isPending ? `
+              <div class="pt-1 space-y-2">
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">সাধারণ Wi-Fi (2.4G) পাসওয়ার্ড:</label>
+                  <input
+                    type="text"
+                    id="pass_24_${order.id}"
+                    value="${defaultPass}"
+                    class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-emerald-300 font-semibold"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">5G Wi-Fi পাসওয়ার্ড:</label>
+                  <input
+                    type="text"
+                    id="pass_5g_${order.id}"
+                    value="${defaultPass5g}"
+                    class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-cyan-300 font-semibold"
+                  />
+                </div>
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                  <button onclick="processOrder('${order.id}', 'Approved')" class="col-span-2 bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition text-white font-bold py-2 px-3 rounded-lg text-xs">
+                    ✅ Accept করুন
+                  </button>
+                  <button onclick="processOrder('${order.id}', 'Rejected')" class="bg-slate-800 hover:bg-red-600/80 text-slate-300 hover:text-white font-semibold py-2 px-2 rounded-lg text-xs transition">
+                    ✕ বাতিল
+                  </button>
+                </div>
+              </div>
+            ` : `
+              <div class="flex items-center justify-between gap-2 pt-1">
+                ${isApproved ? `
+                  <div class="text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/50 px-3 py-2 rounded-lg flex-1 space-y-0.5">
+                    <div>2.4G: <strong>${order.wifiPassword || '@Rajon2026'}</strong></div>
+                    <div class="text-cyan-300">5G: <strong>${order.wifiPassword5g || '@Rajon2011'}</strong></div>
+                  </div>
+                ` : `<div class="text-xs text-red-400 flex-1">রিকোয়েস্টটি বাতিল করা হয়েছে।</div>`}
+                <button onclick="deleteOrder('${order.id}')" class="bg-slate-800 hover:bg-red-600/30 text-slate-400 hover:text-red-300 border border-slate-700 px-2.5 py-2 rounded-lg text-xs" title="Delete">
+                  🗑️
+                </button>
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Approve or Reject Order
+    function processOrder(orderId, decision) {
+      const orders = getOrders();
+      const idx = orders.findIndex(o => o.id === orderId);
+      if (idx === -1) return;
+
+      const isAccept = decision === 'Approved';
+      if (isAccept) {
+        const p24 = document.getElementById('pass_24_' + orderId)?.value.trim() || '@Rajon2026';
+        const p5g = document.getElementById('pass_5g_' + orderId)?.value.trim() || '@Rajon2011';
+        orders[idx].status = 'Approved';
+        orders[idx].wifiPassword = p24;
+        orders[idx].wifiPassword5g = p5g;
+        playAlertSound();
+        showToast('✅ পেমেন্ট Accept হয়েছে এবং দুটি Wi-Fi পাসওয়ার্ড আনলক হয়েছে!');
+      } else {
+        orders[idx].status = 'Rejected';
+        showToast('❌ রিকোয়েস্ট বাতিল করা হয়েছে।');
+      }
+
+      saveOrders(orders);
+    }
+
+    // Delete Order
+    function deleteOrder(orderId) {
+      const orders = getOrders().filter(o => o.id !== orderId);
+      saveOrders(orders);
+      showToast('🗑️ রিকোয়েস্ট মুছে ফেলা হয়েছে।');
+    }
+
+    // Refresh Badges & Active Views
+    function refreshPortalUI() {
+      const orders = getOrders();
+      const pendingCount = orders.filter(o => o.status === 'Pending').length;
+      const badge = document.getElementById('pendingBadge');
+
+      if (pendingCount > 0) {
+        badge.textContent = pendingCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      if (!document.getElementById('view-check').classList.contains('hidden')) {
+        renderCustomerStatus();
+      }
+      if (isAdminUnlocked && !document.getElementById('view-admin').classList.contains('hidden')) {
+        renderAdminOrders();
+      }
+    }
+
+    // Copy Utility (iframe safe)
+    function copyText(text, msg) {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast('📋 ' + msg);
+    }
+
+    // Toast Utility
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastContent').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    function hideInAppAlert() {
+      document.getElementById('inAppAlert').classList.add('hidden');
+    }
+
+    // Initialize App
+    window.addEventListener('DOMContentLoaded', () => {
+      updateNotifBtnUI();
+      if (hasAdminUrlFlag()) {
+        revealAdminMode(true);
+      }
+      refreshPortalUI();
+    });
+  </script>
+</body>
+</html>
